@@ -152,8 +152,6 @@ const TrackMap = (() => {
       map.setPixelRatio(k); map.triggerRepaint(); await wait('idle', 12000);
       const c = document.createElement('canvas'), x = c.getContext('2d');
       await new Promise(r => { map.once('render', () => { const g = map.getCanvas(); c.width = g.width; c.height = g.height; x.drawImage(g, 0, 0); r(); }); map.triggerRepaint(); });
-      const z = c.width / w, text = 'OpenFreeMap © OpenMapTiles © OpenStreetMap'; x.scale(z, z); x.font = '400 10.5px TripSans,sans-serif';
-      const tw = x.measureText(text).width; x.fillStyle = 'rgba(248,250,251,.8)'; x.fillRect(w - tw - 14, h - 19, tw + 14, 19); x.fillStyle = '#4a5863'; x.fillText(text, w - tw - 7, h - 6);
       return await new Promise((r, no) => c.toBlob(b => b ? r(b) : no(new Error('png')), 'image/png'));
     } finally { map.setPixelRatio(was); }
   }

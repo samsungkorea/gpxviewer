@@ -98,13 +98,24 @@ const Gpx = (() => {
       if (h >= 3) { up[k] += h; ref = E[k]; } else if (h <= -3) { dn[k] -= h; ref = E[k]; }
     }
 
+    // 속도는 이동 시간 기준 앞뒤 30초 평균
+    let V = null;
+    if (T) {
+      V = new Array(n);
+      for (let k = 0, a = 0, b = 0; k < n; k++) {
+        while (mt[k] - mt[a] > 3e4) a++;
+        while (b < n - 1 && mt[b] - mt[k] < 3e4) b++;
+        V[k] = mt[b] > mt[a] ? (d[b] - d[a]) / (mt[b] - mt[a]) * 3600 : 0;
+      }
+    }
+
     stops.forEach(s => {
       s.ll = [p[s.i].lon, p[s.i].lat]; s.ele = E ? E[s.a] : null;
       s.in = T ? T[s.a] : null; s.out = T ? T[s.b] : null;
       const w = track.wpts.filter(w => w.name).map(w => [dist(w, p[s.i]), w.name]).sort((x, y) => x[0] - y[0])[0];
       s.name = w && w[0] < 60 ? w[1] : '';
     });
-    const t = { ...track, d, T, E, mt, up, dn, stops };
+    const t = { ...track, d, T, E, V, mt, up, dn, stops };
     t.legs = stops.slice(1).map((s, k) => range(t, stops[k].i, s.i));
     t.all = range(t, 0, n - 1);
     return t;
@@ -121,7 +132,7 @@ const Gpx = (() => {
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (t.d[m] <= x) lo = m; else hi = m; }
     const w = t.d[hi] > t.d[lo] ? Math.max(0, Math.min(1, (x - t.d[lo]) / (t.d[hi] - t.d[lo]))) : 0;
     const mix = (u, v) => u + (v - u) * w, p = t.pts[lo], q = t.pts[hi];
-    return { i: lo, x, ll: [mix(p.lon, q.lon), mix(p.lat, q.lat)], ele: t.E && mix(t.E[lo], t.E[hi]), t: t.T && mix(t.T[lo], t.T[hi]) };
+    return { i: lo, x, ll: [mix(p.lon, q.lon), mix(p.lat, q.lat)], ele: t.E && mix(t.E[lo], t.E[hi]), v: t.V && mix(t.V[lo], t.V[hi]), t: t.T && mix(t.T[lo], t.T[hi]) };
   }
 
   // 1km(긴 길은 5, 10km…)마다 끊은 기록

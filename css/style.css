@@ -11,6 +11,14 @@ body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16p
 button,a{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}[hidden]{display:none!important}
 :focus{outline:none}:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
+/* 스크롤바: 화살표와 바탕 없이 얇은 막대만 */
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{border:4px solid transparent;border-radius:999px;background:color-mix(in srgb,var(--muted) 45%,transparent) content-box;min-height:40px}
+::-webkit-scrollbar-thumb:hover{border-width:3px;background-color:var(--muted)}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 45%,transparent) transparent}}
+
 .app{height:100%;max-width:1240px;margin:0 auto;padding:clamp(12px,2.6vh,28px) clamp(16px,3vw,36px) clamp(8px,1.8vh,18px);display:grid;
   grid-template-columns:minmax(0,1.2fr) minmax(280px,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head" "map panel" "foot foot";gap:clamp(10px,2.2vh,22px) clamp(20px,3vw,44px)}
 
@@ -62,7 +70,10 @@ h1{display:flex;align-items:baseline;gap:.4em;font-weight:700;font-size:clamp(21
 .dayline{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;font-size:15px;color:var(--muted);margin-top:-4px;font-variant-numeric:tabular-nums}
 .dayline b{color:var(--ink);font-weight:700;font-size:17px}
 .profile{position:relative;flex:none}
-.readout{display:flex;justify-content:space-between;font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.profile-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.profile .seg button{padding:1px 11px;font-size:13.5px}
+.readout b{color:var(--ink);font-weight:650}
+.readout{margin-left:auto;white-space:nowrap;font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 #chart{display:block;width:100%;height:clamp(52px,10vh,92px);touch-action:pan-y;cursor:crosshair;overflow:visible}
 .history{list-style:none;margin:0;padding:0 2px 0 0;flex:1;min-height:48px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
   background:radial-gradient(220px circle at var(--mx,0) var(--my,0),color-mix(in srgb,var(--surface) calc(var(--lit,0)*70%),transparent),transparent) no-repeat;transition:--lit .4s}

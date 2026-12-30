@@ -64,7 +64,7 @@ function drawUI(dir) {
   $('prev').disabled = !cur; $('next').disabled = cur === N;
   count(r.km); $('bar').style.clipPath = `inset(0 ${100 - (cur ? T.d[r.b] / T.d[T.d.length - 1] : 1) * 100}% 0 0)`;
   $('stats').innerHTML = (r.ms ? `<b>${span(r.ms)}</b><span>${r.kmh.toFixed(1)}km/h</span>` : '') + (T.E ? `<span>상승 ${Math.round(r.up)}m</span><span>하강 ${Math.round(r.dn)}m</span>` : '') + (cur && T.T ? `<span>${clock(T.stops[cur - 1].out)} – ${clock(T.stops[cur].in)}</span>` : '');
-  $('profile').hidden = !T.E;
+  $('profile').hidden = !graphNow(); $('graph').hidden = !(T.E && T.V); setSeg($('graph'), graphNow() || 'ele');
   const L = $('list'); L.innerHTML = cur ? legRows(r) : allRows(); L.scrollTop = 0;
   if (!calm.matches) [...L.children].slice(0, 16).forEach((li, i) => li.animate([{ opacity: 0, transform: dir ? `translateX(${dir * 28}px)` : 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: i * 14, easing: EASE, fill: 'backwards' }));
   chart();
@@ -80,34 +80,47 @@ function go(n) {
   const dir = n > cur ? 1 : -1; cur = n; if (n) lastLeg = n; stopPlay(); drawUI(dir); drawMap();
 }
 
-/* 고도 그래프 */
-let geo = null, pos = null;
-function chart() {
-  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight; geo = null; if (!T || !T.E || !W || !H) return;
-  const r = scopeOf(), x0 = T.d[r.a], len = T.d[r.b] - x0 || 1;
-  let lo = Infinity, hi = -Infinity; for (let i = r.a; i <= r.b; i++) { lo = Math.min(lo, T.E[i]); hi = Math.max(hi, T.E[i]); }
-  const mid = (lo + hi) / 2, room = Math.max(hi - lo, 20), y = e => H - 5 - (e - (mid - room / 2)) / room * (H - 12), n = Math.max(2, Math.round(W / 2));
-  let p = ''; for (let i = 0; i <= n; i++) p += (i ? 'L' : 'M') + (W * i / n).toFixed(1) + ' ' + y(Gpx.at(T, x0 + len * i / n).ele).toFixed(1);
+/* 고도·속도 그래프 */
+const SERIES = {
+  ele: { has: t => t.E, unit: v => Math.round(v) + 'm', label: '고도 그래프', idle: (lo, hi) => `최저 ${Math.round(lo)}m · 최고 ${Math.round(hi)}m` },
+  v: { has: t => t.V, unit: v => v.toFixed(1) + 'km/h', label: '속도 그래프', idle: (lo, hi) => `최고 ${hi.toFixed(1)}km/h` }
+};
+let geo = null, pos = null, graph = Store.ls.get('graph') === 'v' ? 'v' : 'ele', shape = [], morph = 0;
+const graphNow = () => T && (SERIES[graph].has(T) ? graph : ['ele', 'v'].find(k => SERIES[k].has(T)));
+function chart(from) {
+  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight, key = graphNow(); geo = null; cancelAnimationFrame(morph); if (!key || !W || !H) return;
+  const r = scopeOf(), x0 = T.d[r.a], len = T.d[r.b] - x0 || 1, A = SERIES[key].has(T);
+  let lo = Infinity, hi = -Infinity; for (let i = r.a; i <= r.b; i++) { lo = Math.min(lo, A[i]); hi = Math.max(hi, A[i]); }
+  // 고도는 최소 20m 폭으로, 속도는 0부터
+  const room = key === 'v' ? hi || 1 : Math.max(hi - lo, 20), low = key === 'v' ? 0 : (lo + hi - room) / 2;
+  const y = v => H - 5 - (v - low) / room * (H - 12), n = Math.max(2, Math.round(W / 2)), goal = [];
+  for (let i = 0; i <= n; i++) goal.push(y(Gpx.at(T, x0 + len * i / n)[key]));
   const ticks = cur ? '' : T.stops.slice(1, -1).map(s => { const x = (T.d[s.i] - x0) / len * W; return `<line x1="${x}" x2="${x}" y1="${H - 5}" y2="${H}" stroke="${ink}" stroke-width="1.5"/>`; }).join('');
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('aria-label', SERIES[key].label);
   svg.innerHTML = `<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V7" stroke="${ink}" stroke-width="2.4"/></pattern></defs>
-    <path d="${p}L${W} ${H}L0 ${H}Z" fill="url(#hatch)" opacity=".28"/><path d="${p}" fill="none" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/><path d="M0 ${H}H${W}" stroke="${ink}" stroke-width="1.5"/>${ticks}
+    <path id="area" fill="url(#hatch)" opacity=".28"/><path id="edge" fill="none" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/><path d="M0 ${H}H${W}" stroke="${ink}" stroke-width="1.5"/>${ticks}
     <g id="cur" visibility="hidden"><path d="M0 0V${H}" stroke="${GO}" stroke-width="1.5"/><circle r="4.5" fill="${GO}" stroke="var(--bg)" stroke-width="2"/></g>`;
-  geo = { W, x0, len, y, lo, hi }; seek(pos);
+  const paint = ys => { shape = ys; const p = ys.map((v, i) => (i ? 'L' : 'M') + (W * i / n).toFixed(1) + ' ' + v.toFixed(1)).join(''); $('edge').setAttribute('d', p); $('area').setAttribute('d', `${p}L${W} ${H}L0 ${H}Z`); };
+  geo = { W, x0, len, y, lo, hi, key }; seek(pos);
+  if (!from || from.length !== goal.length || calm.matches) return paint(goal);
+  const t0 = performance.now();
+  const step = now => { const k = Math.min(1, Math.max(0, now - t0) / 380), e = 1 - (1 - k) ** 4; paint(goal.map((g, i) => from[i] + (g - from[i]) * e)); if (k < 1) morph = requestAnimationFrame(step); };
+  step(t0);
 }
+$('graph').onclick = e => { const b = e.target.closest('button'); if (!b || b.dataset.v === graphNow()) return; graph = b.dataset.v; Store.ls.set('graph', graph); setSeg($('graph'), graph); chart(shape); };
 function seek(x) {
   pos = x; const g = geo && $('cur');
-  if (x == null) { TrackMap.cursor(null); if (g) { g.setAttribute('visibility', 'hidden'); $('readout').innerHTML = `<span>최저 ${Math.round(geo.lo)}m</span><span>최고 ${Math.round(geo.hi)}m</span>`; } return; }
+  if (x == null) { TrackMap.cursor(null); if (g) { g.setAttribute('visibility', 'hidden'); $('readout').textContent = SERIES[geo.key].idle(geo.lo, geo.hi); } return; }
   const q = Gpx.at(T, x); TrackMap.cursor(q.ll); $('clock').textContent = q.t ? clock(q.t) : dist(x / 1000);
   if (!g) return;
-  g.setAttribute('visibility', 'visible'); g.setAttribute('transform', `translate(${(x - geo.x0) / geo.len * geo.W} 0)`); g.querySelector('circle').setAttribute('cy', geo.y(q.ele));
-  $('readout').innerHTML = `<span>${dist((x - geo.x0) / 1000)}${q.t ? ' · ' + clock(q.t) : ''}</span><span>${Math.round(q.ele)}m</span>`;
+  g.setAttribute('visibility', 'visible'); g.setAttribute('transform', `translate(${(x - geo.x0) / geo.len * geo.W} 0)`); g.querySelector('circle').setAttribute('cy', geo.y(q[geo.key]));
+  $('readout').innerHTML = `${dist((x - geo.x0) / 1000)}${q.t ? ' · ' + clock(q.t) : ''} · <b>${SERIES[geo.key].unit(q[geo.key])}</b>`;
 }
 {
   const svg = $('chart'), to = e => { if (!geo) return; const b = svg.getBoundingClientRect(); seek(geo.x0 + Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * geo.len); };
   svg.addEventListener('pointerdown', to); svg.addEventListener('pointermove', to);
   ['pointerleave', 'pointercancel'].forEach(k => svg.addEventListener(k, () => { if (!playing && !$('play').classList.contains('wide')) seek(null); }));
-  const chartSize = new ResizeObserver(chart); chartSize.observe(svg);
+  const chartSize = new ResizeObserver(() => chart()); chartSize.observe(svg);
 }
 
 /* 재생: 멈춤, 이어가기, 그래프를 짚어 옮기기 모두 가능 */
@@ -254,7 +267,7 @@ if (matchMedia('(hover:hover)').matches && !calm.matches) {
   });
   L.addEventListener('pointermove', e => { const r = L.getBoundingClientRect(); L.style.setProperty('--mx', e.clientX - r.left + 'px'); L.style.setProperty('--my', e.clientY - r.top + 'px'); L.style.setProperty('--lit', 1); });
 }
-const relayout = () => { if (T) setSeg($('mode'), cur ? 'leg' : 'all'); if (!$('scrim').inert) setSeg($('sort'), sort); };
+const relayout = () => { if (T) { setSeg($('mode'), cur ? 'leg' : 'all'); setSeg($('graph'), graphNow() || 'ele'); } if (!$('scrim').inert) setSeg($('sort'), sort); };
 addEventListener('resize', relayout); document.fonts.ready.then(relayout);
 
 TrackMap.base.catch(() => toast('바탕 지도를 불러오지 못했어요'));

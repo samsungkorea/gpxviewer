@@ -20,7 +20,8 @@ const TrackMap = (() => {
       area('landcover-park', 'landcover', cls('subclass', 'park', 'garden', 'recreation_ground', 'village_green'), '#cfdcc6'),
       area('water', 'water', null, '#b3ccd6'),
       { id: 'waterway', type: 'line', ...s, 'source-layer': 'waterway', paint: { 'line-color': '#b3ccd6', 'line-width': W(0, 8, .5, 14, 3) } },
-      { id: 'building', type: 'fill', ...s, 'source-layer': 'building', minzoom: 13, paint: { 'fill-color': '#c7cfd4', 'fill-outline-color': '#95a2ab' } },
+      // 줌 13 타일에는 작은 건물이 빠져 있어, 넓은 화면에서도 줌 14 타일을 쓴다
+      { id: 'building', type: 'fill', source: 'bld', 'source-layer': 'building', minzoom: 12, paint: { 'fill-color': '#c7cfd4', 'fill-outline-color': ['interpolate', ['linear'], ['zoom'], 12.5, '#c7cfd4', 14, '#95a2ab'] } },
       { ...road('path', 13.5, cls('class', 'path'), W(0, 13.5, .5, 17, 3)), paint: { 'line-color': '#fff', 'line-opacity': .8, 'line-width': W(0, 13.5, .5, 17, 3) } },
       road('road-local', 12, cls('class', 'minor', 'service', 'street', 'residential', 'track'), W(0, 12, .6, 14, 2.2, 17, 9)),
       road('road-arterial', 8, cls('class', 'secondary', 'tertiary'), W(0, 8, .5, 12, 1.6, 14, 4, 17, 14)),
@@ -49,15 +50,15 @@ const TrackMap = (() => {
   const fontReady = Promise.race([document.fonts.load('650 24px TripMap', '가A1'), document.fonts.load('700 12px TripSans', '1'), new Promise(r => setTimeout(r, 4000))]).catch(() => {});
   const loaded = new Promise(r => map.once('load', r)).then(() => fontReady).then(() => document.fonts.load('700 12px TripSans', '1')).catch(() => {}).then(() => {
     ['route', 'rest', 'hot', 'lead', 'stops', 'kms', 'cursor'].forEach(id => map.addSource(id, { type: 'geojson', data: empty, ...(id === 'route' && { tolerance: .05 }) }));
-    const c = document.createElement('canvas'); c.width = c.height = 20; const x = c.getContext('2d');
+    const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d'); x.scale(2, 2);
     x.strokeStyle = '#fff'; x.lineWidth = 2.6; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(8, 6); x.lineTo(12.5, 10); x.lineTo(8, 14); x.stroke();
-    map.addImage('chev', x.getImageData(0, 0, 20, 20), { pixelRatio: 2 });
+    map.addImage('chev', x.getImageData(0, 0, 40, 40), { pixelRatio: 4 });
     const layout = { 'line-cap': 'round', 'line-join': 'round' }, solid = ['!=', ['get', 'k'], 2];
     const label = (size, extra) => ({ 'text-font': ['Noto Sans Bold'], 'text-size': size, ...extra });
     [
       { id: 'rest', type: 'line', source: 'rest', layout, paint: { 'line-color': NAVY, 'line-opacity': .28, 'line-width': width(1.4, 2, 3, 5) } },
       { id: 'route-casing', type: 'line', source: 'route', filter: solid, layout, paint: { 'line-color': '#fff', 'line-width': width(4, 5.6, 7.6, 11) } },
-      { id: 'route', type: 'line', source: 'route', filter: solid, layout, paint: { 'line-color': ['match', ['get', 'k'], 1, GO, NAVY], 'line-width': width(2, 3, 4.4, 7) } },
+      { id: 'route', type: 'line', source: 'route', filter: solid, layout, paint: { 'line-color': NAVY, 'line-width': width(2, 3, 4.4, 7) } },
       { id: 'route-gap', type: 'line', source: 'route', filter: ['==', ['get', 'k'], 2], paint: { 'line-color': NAVY, 'line-width': 1.6, 'line-dasharray': [2, 2.4], 'line-opacity': .7 } },
       { id: 'hot', type: 'line', source: 'hot', layout, paint: { 'line-color': '#f2b632', 'line-width': width(3.4, 4.6, 6.4, 9) } },
       { id: 'route-dir', type: 'symbol', source: 'route', minzoom: 12.5, filter: solid, layout: { 'symbol-placement': 'line', 'symbol-spacing': 115, 'icon-image': 'chev', 'icon-size': ['interpolate', ['linear'], ['zoom'], 13, .85, 17, 1.4], 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
@@ -80,6 +81,7 @@ const TrackMap = (() => {
   // 타일 주소는 배포 때마다 바뀌므로 먼저 받아온다. 실패해도 경로는 보인다
   const base = Promise.all([fetch('https://tiles.openfreemap.org/planet').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }), loaded]).then(([j]) => {
     map.addSource('base', { type: 'vector', tiles: j.tiles, minzoom: j.minzoom || 0, maxzoom: j.maxzoom || 14 });
+    map.addSource('bld', { type: 'vector', tiles: j.tiles, minzoom: 14, maxzoom: 14 }); map.getSource('bld').tileSize = 128;
     baseLayers().forEach(l => map.addLayer(l, 'rest'));
   });
 
@@ -116,12 +118,11 @@ const TrackMap = (() => {
   const coords = (a, b) => track.pts.slice(a, b + 1).map(p => [p.lon, p.lat]);
   function lines(a, b) {
     const out = []; let s = a;
-    const cut = (e, k) => { if (e > s) out.push(line(coords(s, e), { k })); s = e; };
+    const cut = e => { if (e > s) out.push(line(coords(s, e), { k: 0 })); s = e; };
     for (let i = a + 1; i <= b; i++) {
-      if (track.pts[i].brk) { cut(i - 1, track.kind[i - 1]); out.push(line(coords(i - 1, i), { k: 2 })); s = i; }
-      else if (track.kind[i] !== track.kind[s]) cut(i, track.kind[s]);
+      if (track.pts[i].brk) { cut(i - 1); out.push(line(coords(i - 1, i), { k: 2 })); s = i; }
     }
-    cut(b, track.kind[s]); return out;
+    cut(b); return out;
   }
   const pad = () => { const w = box.clientWidth, h = box.clientHeight, p = Math.round(Math.min(w, h) * .09); return { top: p + 8, bottom: p + 20, left: p + 4, right: p + 24 }; };
   function fit(a, b, opt = {}) {
@@ -142,10 +143,25 @@ const TrackMap = (() => {
   function mark(id) { if (ready) map.setFilter('stops-hl', ['==', ['id'], id]); }
   new ResizeObserver(() => { map.resize(); if (view && !moved) draw(true); }).observe(box);
 
+  // 화면 구도는 그대로 두고 해상도만 잠시 올려 찍는다
+  async function image() {
+    await loaded; const w = box.clientWidth, h = box.clientHeight, was = map.getPixelRatio();
+    const k = Math.max(was, Math.min(6, 2400 / Math.min(w, h), 4096 / Math.max(w, h)));
+    const wait = (ev, ms) => new Promise(r => { const t = setTimeout(r, ms); map.once(ev, () => { clearTimeout(t); r(); }); });
+    try {
+      map.setPixelRatio(k); map.triggerRepaint(); await wait('idle', 12000);
+      const c = document.createElement('canvas'), x = c.getContext('2d');
+      await new Promise(r => { map.once('render', () => { const g = map.getCanvas(); c.width = g.width; c.height = g.height; x.drawImage(g, 0, 0); r(); }); map.triggerRepaint(); });
+      const z = c.width / w, text = 'OpenFreeMap © OpenMapTiles © OpenStreetMap'; x.scale(z, z); x.font = '400 10.5px TripSans,sans-serif';
+      const tw = x.measureText(text).width; x.fillStyle = 'rgba(248,250,251,.8)'; x.fillRect(w - tw - 14, h - 19, tw + 14, 19); x.fillStyle = '#4a5863'; x.fillText(text, w - tw - 7, h - 6);
+      return await new Promise((r, no) => c.toBlob(b => b ? r(b) : no(new Error('png')), 'image/png'));
+    } finally { map.setPixelRatio(was); }
+  }
+
   return api = { map, base,
     show(t, v, instant) { track = t; view = v; draw(instant); },
     cursor(ll) { if (ready) map.getSource('cursor').setData(ll ? FC([dot(ll)]) : empty); },
     zoomTo(r) { moved = true; hot(r); fit(r.a, r.b); },
     fly(ll) { moved = true; map.flyTo({ center: ll, zoom: Math.max(map.getZoom(), 16), duration: calm.matches ? 0 : 900 }); },
-    hot, mark };
+    hot, mark, image };
 })();

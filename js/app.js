@@ -33,15 +33,14 @@ function allRows() {
   return t.stops.map((s, i) => {
     let h = '';
     if (i) {
-      const r = t.legs[i - 1]; let fast = 0;
-      for (let k = r.a + 1; k <= r.b; k++) if (t.kind[k]) fast += t.d[k] - t.d[k - 1];
-      h += `<li class="leg" data-leg="${i}" tabindex="0" style="--c:${fast > r.km * 500 ? GO : ink}"><span>${dist(r.km)}${r.ms ? ` · ${span(r.ms)} · ${r.kmh.toFixed(1)}km/h` : ''}</span></li>`;
+      const r = t.legs[i - 1];
+      h += `<li class="leg" data-leg="${i}" tabindex="0"><span>${dist(r.km)}${r.ms ? ` · ${span(r.ms)} · ${r.kmh.toFixed(1)}km/h` : ''}</span></li>`;
     }
     if (s.in && day(s.in) !== seen) { seen = day(s.in); h += `<li class="day">${seen}</li>`; }
     const stay = s.out - s.in, last = i === t.stops.length - 1;
     const time = i === 0 ? s.out : s.in;
-    h += `<li class="stop" data-i="${i}" tabindex="0" aria-expanded="false"><div class="row">${t.T ? `<span class="tm">${clock(time)}</span>` : ''}<span class="mark">${i + 1}</span><span class="g">${esc(nameOf(s, i))}</span>${stay >= 6e4 && i && !last ? `<span class="sub">${span(stay)} 머묾</span>` : ''}</div>
-      <div class="more"><div><dl>${stay >= 6e4 && i && !last ? `<dt>머문 시간</dt><dd>${clock(s.in)} – ${clock(s.out)}</dd>` : ''}${s.ele != null ? `<dt>고도</dt><dd>${Math.round(s.ele)}m</dd>` : ''}<dt>출발부터</dt><dd>${dist(t.d[s.i] / 1000)}</dd><a href="https://www.google.com/maps/search/?api=1&query=${s.ll[1]},${s.ll[0]}" target="_blank" rel="noopener">Google 지도 ↗</a></dl></div></div></li>`;
+    h += `<li class="stop" data-i="${i}" tabindex="0" aria-expanded="false"><div class="row">${t.T ? `<span class="tm">${clock(time)}</span>` : ''}<span class="mark">${i + 1}</span><span class="g">${esc(nameOf(s, i))}</span>${stay >= 6e4 && i && !last ? `<span class="sub">${span(stay)}</span>` : ''}</div>
+      <div class="more"><div><dl>${stay >= 6e4 && i && !last ? `<dt>머문 시간</dt><dd>${clock(s.in)} – ${clock(s.out)}</dd>` : ''}${s.ele != null ? `<dt>고도</dt><dd>${Math.round(s.ele)}m</dd>` : ''}<dt>누적 거리</dt><dd>${dist(t.d[s.i] / 1000)}</dd><a href="https://www.google.com/maps/search/?api=1&query=${s.ll[1]},${s.ll[0]}" target="_blank" rel="noopener">Google 지도 ↗</a></dl></div></div></li>`;
     return h;
   }).join('');
 }
@@ -50,12 +49,11 @@ function legRows(r) {
   parts = Gpx.splits(T, r); const top = Math.max(...parts.map(s => s.kmh)) || 1;
   return parts.map((s, k) => {
     const full = s.km > s.step * .97, n = full ? `${s.from + s.step}km` : dist(s.km);
-    let fast = 0; for (let i = s.a + 1; i <= s.b; i++) if (T.kind[i]) fast += T.d[i] - T.d[i - 1];
-    return `<li class="split" data-k="${k}" tabindex="0"><div class="row"><span class="n">${n}</span>${T.T ? `<span class="pace"><i style="width:${(s.kmh / top * 100).toFixed(1)}%;--c:${fast > s.km * 500 ? GO : ink}"></i></span><span class="g">${s.kmh.toFixed(1)}km/h</span>` : '<span class="pace"></span>'}${T.E ? `<span class="sub">↑${Math.round(s.up)}m</span>` : ''}</div></li>`;
+    return `<li class="split" data-k="${k}" tabindex="0"><div class="row"><span class="n">${n}</span>${T.T ? `<span class="pace"><i style="width:${(s.kmh / top * 100).toFixed(1)}%"></i></span><span class="g">${s.kmh.toFixed(1)}km/h</span>` : '<span class="pace"></span>'}${T.E ? `<span class="sub">↑${Math.round(s.up)}m</span>` : ''}</div></li>`;
   }).join('');
 }
 function drawUI(dir) {
-  document.body.classList.toggle('none', !T); $('empty').hidden = !!T; $('mode').hidden = $('play').hidden = !T;
+  document.body.classList.toggle('none', !T); $('empty').hidden = !!T; $('mode').hidden = $('play').hidden = $('png').hidden = !T;
   $('scopeTxt').textContent = T ? (cur ? `구간 ${cur} · ${cur} → ${cur + 1}` : '전체 경로') : '내 경로';
   if (!T) { $('title').textContent = 'GPX 지도'; $('date').textContent = $('qnum').textContent = ''; document.title = 'GPX 지도'; return; }
   const N = T.legs.length, r = scopeOf();
@@ -66,7 +64,7 @@ function drawUI(dir) {
   $('prev').disabled = !cur; $('next').disabled = cur === N;
   count(r.km); $('bar').style.clipPath = `inset(0 ${100 - (cur ? T.d[r.b] / T.d[T.d.length - 1] : 1) * 100}% 0 0)`;
   $('stats').innerHTML = (r.ms ? `<b>${span(r.ms)}</b><span>${r.kmh.toFixed(1)}km/h</span>` : '') + (T.E ? `<span>상승 ${Math.round(r.up)}m</span><span>하강 ${Math.round(r.dn)}m</span>` : '') + (cur && T.T ? `<span>${clock(T.stops[cur - 1].out)} – ${clock(T.stops[cur].in)}</span>` : '');
-  $('profile').hidden = !T.E; $('legend').hidden = !T.kind.some(k => k) || !T.kind.some(k => !k);
+  $('profile').hidden = !T.E;
   const L = $('list'); L.innerHTML = cur ? legRows(r) : allRows(); L.scrollTop = 0;
   if (!calm.matches) [...L.children].slice(0, 16).forEach((li, i) => li.animate([{ opacity: 0, transform: dir ? `translateX(${dir * 28}px)` : 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: i * 14, easing: EASE, fill: 'backwards' }));
   chart();
@@ -127,6 +125,16 @@ $('play').onclick = () => {
   if (playing) { cancelAnimationFrame(playing); playing = 0; setPlay(false); return; }
   if (pos == null) seek(T.d[scopeOf().a]);
   $('play').style.setProperty('--w', $('clock').scrollWidth + 2 + 'px'); $('play').classList.add('wide'); setPlay(true); prev = performance.now(); playing = requestAnimationFrame(tick);
+};
+
+/* 지금 보이는 지도를 그대로 그림으로 */
+$('png').onclick = async () => {
+  const b = $('png'); b.disabled = true;
+  try {
+    const url = URL.createObjectURL(await TrackMap.image()), a = document.createElement('a');
+    a.href = url; a.download = file.name.replace(/[\\/:*?"<>|]/g, '_') + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 6e4);
+  } catch (e) { toast('그림을 만들지 못했어요'); }
+  b.disabled = false;
 };
 
 /* 파일 */

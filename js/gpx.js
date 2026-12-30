@@ -98,29 +98,13 @@ const Gpx = (() => {
       if (h >= 3) { up[k] += h; ref = E[k]; } else if (h <= -3) { dn[k] -= h; ref = E[k]; }
     }
 
-    // 1분 평균 속도가 시속 8km를 넘으면 빠른 길. 150m가 안 되는 토막은 앞에 붙인다
-    const kind = new Uint8Array(n);
-    if (T) {
-      let a = 0, b = 0;
-      for (let k = 0; k < n; k++) {
-        while (mt[k] - mt[a] > 3e4) a++;
-        while (b < n - 1 && mt[b] - mt[k] < 3e4) b++;
-        const dt = mt[b] - mt[a];
-        kind[k] = dt > 0 && (d[b] - d[a]) / dt * 3600 > 8 ? 1 : 0;
-      }
-      let runs = [];
-      for (let k = 0; k < n; k++) { const r = runs[runs.length - 1]; if (r && r.k === kind[k]) r.b = k; else runs.push({ k: kind[k], a: k, b: k }); }
-      runs.forEach((r, x) => { if (x && d[r.b] - d[r.a] < 150) r.k = runs[x - 1].k; });
-      runs.forEach(r => kind.fill(r.k, r.a, r.b + 1));
-    }
-
-    stops.forEach((s, k) => {
+    stops.forEach(s => {
       s.ll = [p[s.i].lon, p[s.i].lat]; s.ele = E ? E[s.a] : null;
       s.in = T ? T[s.a] : null; s.out = T ? T[s.b] : null;
       const w = track.wpts.filter(w => w.name).map(w => [dist(w, p[s.i]), w.name]).sort((x, y) => x[0] - y[0])[0];
-      s.name = w && w[0] < 60 ? w[1] : k === 0 ? '출발' : k === stops.length - 1 ? '도착' : '';
+      s.name = w && w[0] < 60 ? w[1] : '';
     });
-    const t = { ...track, d, T, E, mt, up, dn, kind, stops };
+    const t = { ...track, d, T, E, mt, up, dn, stops };
     t.legs = stops.slice(1).map((s, k) => range(t, stops[k].i, s.i));
     t.all = range(t, 0, n - 1);
     return t;

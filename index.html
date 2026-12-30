@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GPX 지도</title>
+<meta name="description" content="GPX 파일을 올리면 지나온 길을 지도와 구간 목록으로 보여줍니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231b2f45'/%3E%3Cpath d='M8 23c9 0 2-14 16-14' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="vendor/WantedSansVariable.woff2">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="title-row">
+      <h1><span id="title">GPX 지도</span><span class="brand-sub" id="date"></span></h1>
+      <div class="seg" id="mode" role="group" aria-label="보기" hidden><span class="pill" aria-hidden="true"></span><button data-v="all" aria-pressed="true">전체</button><button data-v="leg" aria-pressed="false">구간별</button></div>
+    </div>
+    <div class="qnum" id="qnum"></div>
+  </header>
+
+  <div class="map-cell">
+    <div class="map-wrap">
+      <span class="tick tl"></span><span class="tick tr"></span><span class="tick bl"></span><span class="tick br"></span>
+      <div class="map-box">
+        <div id="map" role="region" aria-label="경로 지도"></div>
+        <button class="ctl" id="full" aria-label="전체화면"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2H2V5"/><path d="M9 2H12V5"/><path d="M5 12H2V9"/><path d="M9 12H12V9"/></svg></button>
+        <button class="ctl play" id="play" aria-label="경로 재생" hidden><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 2L7.5 4.5V9.5L3.5 12Z"/><path d="M7.5 4.5L11.5 7V7L7.5 9.5Z"/></svg><span id="clock"></span></button>
+        <div class="credit"><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org" target="_blank" rel="noopener">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+      </div>
+    </div>
+  </div>
+
+  <section class="panel">
+    <button class="empty" id="empty" hidden><b>GPX 파일 고르기</b><span>여기로 끌어다 놓아도 돼요</span></button>
+    <div class="score"><div class="score-num" id="dist"></div><div class="bar" aria-hidden="true"><i id="bar"></i></div></div>
+    <div class="dayline" id="stats" aria-live="polite"></div>
+    <div class="profile" id="profile"><div class="readout" id="readout"></div><svg id="chart" role="img" aria-label="고도 그래프"></svg></div>
+    <ol class="history" id="list"></ol>
+    <div class="legend" id="legend"><span><i style="border-color:var(--ink)"></i>걷는 길</span><span><i style="border-color:#e8593b"></i>빠른 길</span></div>
+  </section>
+
+  <footer>
+    <div class="actions"><button class="link" id="prev">← 이전</button><button class="link" id="next">다음 →</button></div>
+    <button class="scope" id="scope" aria-haspopup="dialog"><span class="txt" id="scopeTxt"></span><span class="caret"></span></button>
+    <div class="actions right"><button class="link" id="open">GPX 올리기</button></div>
+  </footer>
+</div>
+
+<div class="scrim" id="scrim" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" inert>
+  <div class="sheet">
+    <div class="sheet-head"><h2 id="sheetTitle">내 경로</h2><button class="x" id="close" aria-label="닫기">×</button></div>
+    <div class="seg small" id="sort" role="group" aria-label="정렬"><span class="pill" aria-hidden="true"></span><button data-v="own">직접</button><button data-v="date">날짜</button><button data-v="dist">거리</button><button data-v="name">이름</button></div>
+    <ul class="files" id="files"></ul>
+    <button class="add" id="add">GPX 올리기</button>
+  </div>
+</div>
+<div class="drop" id="drop" aria-hidden="true"><span>여기에 놓기</span></div>
+<div class="toast" id="toast" role="status"><span id="toastTxt"></span><button id="undo">되돌리기</button></div>
+<input type="file" id="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden>
+
+<script src="js/gpx.js"></script>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="js/map.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

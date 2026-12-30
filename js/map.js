@@ -60,7 +60,7 @@ const TrackMap = (() => {
       { id: 'route-casing', type: 'line', source: 'route', filter: solid, layout, paint: { 'line-color': '#fff', 'line-width': width(4, 5.6, 7.6, 11) } },
       { id: 'route', type: 'line', source: 'route', filter: solid, layout, paint: { 'line-color': NAVY, 'line-width': width(2, 3, 4.4, 7) } },
       { id: 'route-gap', type: 'line', source: 'route', filter: ['==', ['get', 'k'], 2], paint: { 'line-color': NAVY, 'line-width': 1.6, 'line-dasharray': [2, 2.4], 'line-opacity': .7 } },
-      { id: 'hot', type: 'line', source: 'hot', layout, paint: { 'line-color': '#f2b632', 'line-width': width(3.4, 4.6, 6.4, 9) } },
+      { id: 'hot', type: 'line', source: 'hot', layout, paint: { 'line-color': GO, 'line-width': width(3.4, 4.6, 6.4, 9) } },
       { id: 'route-dir', type: 'symbol', source: 'route', minzoom: 12.5, filter: solid, layout: { 'symbol-placement': 'line', 'symbol-spacing': 115, 'icon-image': 'chev', 'icon-size': ['interpolate', ['linear'], ['zoom'], 13, .85, 17, 1.4], 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
       { id: 'kms', type: 'circle', source: 'kms', paint: { 'circle-radius': 3.6, 'circle-color': '#fff', 'circle-stroke-color': NAVY, 'circle-stroke-width': 1.8 } },
       { id: 'kms-lab', type: 'symbol', source: 'kms', layout: label(12, { 'text-field': ['get', 'name'], 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': .7 }), paint: { 'text-color': '#14202b', 'text-halo-color': '#fff', 'text-halo-width': 2 } },

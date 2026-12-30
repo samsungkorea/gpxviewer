@@ -138,7 +138,6 @@ $('png').onclick = async () => {
 };
 
 /* 파일 */
-const SAMPLE = 'example.gpx';
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 function build(text, fname) {
   const t = Gpx.analyse(Gpx.parse(text));
@@ -190,10 +189,10 @@ const keepOrder = () => { sort = 'own'; Store.ls.set('sort', sort); setSeg($('so
 $('sort').onclick = e => { const b = e.target.closest('button'); if (!b) return; sort = b.dataset.v; Store.ls.set('sort', sort); setSeg($('sort'), sort); files.sort(order[sort]); flip(() => files.forEach(f => { const li = items().find(l => l.dataset.id === f.id); if (li) $('files').append(li); })); };
 const fold = (li, open) => { if (calm.matches) return Promise.resolve(); const h = li.offsetHeight + 'px', k = [{ height: h, opacity: 1 }, { height: 0, opacity: 0 }]; return li.animate(open ? k.reverse() : k, { duration: 240, easing: EASE }).finished.catch(() => {}); };
 function remove(f, li) {
-  const at = files.indexOf(f), was = f === file; files.splice(at, 1); Store.del(f.id); if (f.sample) Store.ls.set('sample', 'off');
+  const at = files.indexOf(f), was = f === file; files.splice(at, 1); Store.del(f.id);
   fold(li).then(() => li.remove());
   if (was) { const n = files[Math.min(at, files.length - 1)]; if (n) show(n); else { stopPlay(); file = T = null; cur = 0; drawUI(); drawMap(); } items().forEach(l => l.classList.toggle('on', file && l.dataset.id === file.id)); }
-  toast('경로를 지웠어요', () => { files.push(f); files.sort(order[sort]); Store.put(f); if (f.sample) Store.ls.set('sample', '');
+  toast('경로를 지웠어요', () => { files.push(f); files.sort(order[sort]); Store.put(f);
     const row = fileRow(f), live = items().filter(l => files.some(x => x.id === l.dataset.id) && l.dataset.id !== f.id); $('files').insertBefore(row, live[files.indexOf(f)] || null); fold(row, true); if (was) { show(f); items().forEach(l => l.classList.toggle('on', l === row)); } });
 }
 $('files').onclick = e => { const li = e.target.closest('li'); if (!li) return; const f = files.find(f => f.id === li.dataset.id); if (!f) return; if (e.target.closest('.del')) remove(f, li); else if (e.target.closest('.pick')) { closeSheet(); if (f !== file) show(f); } };
@@ -261,9 +260,6 @@ addEventListener('resize', relayout); document.fonts.ready.then(relayout);
 TrackMap.base.catch(() => toast('바탕 지도를 불러오지 못했어요'));
 (async () => {
   files = await Store.all();
-  if (!files.some(f => f.sample) && Store.ls.get('sample') !== 'off') {
-    try { const r = await fetch(SAMPLE); if (r.ok) { const { f } = build(await r.text(), SAMPLE); f.id = 'sample'; f.sample = true; files.push(f); Store.put(f); } } catch (e) {}
-  }
   files.sort(order[sort]); const f = files.find(f => f.id === Store.ls.get('last')) || files[0];
   if (f) show(f); else drawUI();
 })();
